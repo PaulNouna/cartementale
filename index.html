@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carte mentale — Immobilier de tourisme</title>
+<style>
+  html,body{margin:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#FAFAF7;color:#3B4252;}
+  #wrap{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;background:radial-gradient(circle at 50% 40%, #FFFFFF 0%, #F6F5F1 100%);}
+  #wrap.drag{cursor:grabbing;}
+  .bar{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:10;background:rgba(255,255,255,.85);backdrop-filter:blur(6px);border:0.5px solid #e4e4de;border-radius:12px;padding:8px 14px;font-size:13px;color:#555;display:flex;align-items:center;gap:14px;box-shadow:0 2px 10px rgba(0,0,0,.06);}
+  .bar b{color:#1A1A18;font-weight:600;}
+  .ctrl{position:fixed;top:14px;right:16px;z-index:10;display:flex;gap:7px;}
+  .ctrl button{width:36px;height:36px;border:0.5px solid #d8d8d2;background:#fff;border-radius:9px;cursor:pointer;font-size:18px;color:#444;box-shadow:0 2px 8px rgba(0,0,0,.05);}
+  .ctrl button.txt{width:auto;padding:0 14px;font-size:13px;}
+  .ctrl button:hover{background:#f3f3ee;}
+  .hint{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:10;font-size:12px;color:#a3a39c;}
+  svg{position:absolute;top:0;left:0;}
+</style>
+</head>
+<body>
+<div class="bar">Carte mentale · <b>Immobilier de tourisme</b></div>
+<div class="ctrl"><button id="zin" title="Zoom avant">+</button><button id="zout" title="Zoom arrière">−</button><button id="zfit" class="txt" title="Tout voir">Tout voir</button></div>
+<div class="hint">Glisser pour déplacer · molette ou +/− pour zoomer</div>
+<div id="wrap"><svg id="mm"><defs><filter id="sh" x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy="1.5" stdDeviation="2.5" flood-color="#000" flood-opacity="0.16"/></filter></defs><g id="vp"></g></svg></div>
+<script>
+(function(){
+var ctx=document.createElement('canvas').getContext('2d');
+function P(x){return typeof x==='string'?{t:x,c:[]}:{t:x[0],c:x.slice(1).map(P)};}
+function wrap(t,bold,mw){ctx.font=(bold?'600 15px ':'13px ')+'sans-serif';var ws=t.split(' '),ls=[],cur='';for(var i=0;i<ws.length;i++){var tt=cur?cur+' '+ws[i]:ws[i];if(ctx.measureText(tt).width>mw&&cur){ls.push(cur);cur=ws[i];}else cur=tt;}if(cur)ls.push(cur);if(ls.length>2)ls=[ls[0],ls.slice(1).join(' ')];var w=0;ls.forEach(function(l){w=Math.max(w,ctx.measureText(l).width);});return{lines:ls,w:w};}
+var pal=[{m:'#0D9488',t:'#CCFBF1',d:'#115E59'},{m:'#059669',t:'#D1FAE5',d:'#065F46'},{m:'#7C3AED',t:'#EDE9FE',d:'#5B21B6'},{m:'#2563EB',t:'#DBEAFE',d:'#1E40AF'},{m:'#D97706',t:'#FEF3C7',d:'#92400E'},{m:'#E11D48',t:'#FFE4E6',d:'#9F1239'}];
+var SLATE='#3B4252';
+var defs=[
+{s:'r',d:["Typologie d'actifs",
+ ["Les meublés de tourisme","Location à la journée, semaine ou mois","Logement entièrement meublé","Occupation exclusive par le locataire","Activité encadrée par le Code du tourisme","Bail commercial (3/6/9) géré par un exploitant professionnel"],
+ ["Résidence de tourisme","Appartements","Chalets","Maisons / Villas","Cottages","Déclaration obligatoire en mairie"],
+ ["Les chambres d'hôtes","Accueil par l'habitant","Prestations obligatoires (petit-déjeuner, linge, accueil)","Limite de capacité (5 chambres / 15 personnes max)","Usage mixte (habitation + activité commerciale d'accueil)"],
+ ["Location saisonnière",["AIRBNB","Chalets","Appartements","Maisons / villas","Cottage"],"Gîtes"],
+ ["Campings","Emplacements nus (tentes, caravanes)","Bungalows","Hébergements insolites (selon camping)","Mobil-home"]]},
+{s:'r',d:["Cadres juridiques et contractuels",
+ ["Réglementation","Code du tourisme (Art. R311-1 à R363-5)",
+   ["La Loi Meur","Décision des maires (quotas de nuitées, obligations)","Changement d'usage (autorisation mairie, Art. L631-7 CCH)","Copropriété (2/3 des voix depuis le 21/11/2024)","Réintégration des amortissements (plus-value)"],
+   "Code de la consommation (Art. L211-1 à L211-4)","Code civil (Art. 310-1 à 311-24-2)","Code de la construction et de l'habitation (Art. L210-1 à L215-8)","Réglementations locales (urbanisme)","Protection du consommateur"],
+ ["Contrats immobiliers",
+   ["Contrat de location saisonnière","Dates du séjour (max 120 jours ou 90 jours)","Prix de la location","Nombre d'occupants"],
+   ["Contrat de mobilité","Durée entre 1 et 10 mois","Interdiction de renouvellement"],
+   ["Bail commercial (3/6/9)","Durée minimum 3 ans et maximum 12 ans","Tacite reconduction"],
+   ["Mandat de gestion","1 an en moyenne, à renouveler"]],
+ ["Responsabilités et assurances","Responsabilité civile (Art. 1240)","Responsabilité contractuelle (Art. 1231-1)","Assurance propriétaire","Assurance locataire","Gestion des sinistres"],
+ ["Litiges et contentieux","Médiation","Impayés","Sanctions"],
+ ["Obligations",["Administratif","Déclaration (Cerfa n°14004*04)","N° d'enregistrement (loi n°2016-1321 du 7/10/2016)"],["Normes","DPE (classes G et F interdits 2025 et 2028)"]]]},
+{s:'r',d:["Services proposés",
+ "Entretien des chambres","Fourniture du linge (toilette et lit)","Restauration","Réception","Piscine, spa, hammam","Service boulangerie / petit-déjeuner","Coworking, espace détente","Casier à skis","Kit entretien, bébé","Ménage, laverie","Location de vélo, électroménager",
+ ["Accès activités sportives","Tennis","Terrain de pétanque","Table de pétanque","Cours de fitness"],
+ "Bagagerie","Aire de jeux","Club enfant et ado","Animations gratuites","Réseau internet (Wi-Fi, TV, etc.)"]},
+{s:'l',d:["Facteurs de localisation",
+ ["Accessibilité multimodale","Proximité aéroport international (< 1h)","Gare TGV à moins de 30 min","Autoroute / voie rapide directe","Transports locaux (navettes, bus, vélo)","Accessibilité PMR"],
+ ["Attractivité territoriale","Notoriété nationale et internationale","Labels et classements (UNESCO, Grand Site...)","Richesse patrimoniale et culturelle","Environnement naturel (mer, montagne, forêt)","Gastronomie et produits du terroir","Investissements publics (Office de Tourisme, ADT)"],
+ ["Saisonnalité & taux d'occupation","Durée de la saison haute (nb de semaines)","Taux d'occupation annuel moyen","Amplitude haute / basse saison","Événements structurants (festivals, congrès, salons)"],
+ ["Concurrence locale","Mix qualitatif de l'offre (étoiles, gammes)","Taux d'occupation des concurrents (STR)","Saturation ou sous-équipement du marché","Groupes hôteliers vs indépendants"],
+ ["Risques naturels et climatiques","Submersion marine / érosion côtière","Zones inondables (PPRI)","Avalanche & dépendance à l'enneigement","Stress hydrique et canicule (Sud)","Changement climatique à horizon 2050"],
+ ["Foncier & réglementation","Prix du foncier (€/m²) vs marchés voisins","Zonage PLU (zone touristique, zone A/N)","Disponibilité (friches, biens à repositionner)","Rendements locatifs bruts de la zone","Potentiel de plus-value à la revente"]]},
+{s:'l',d:["Mode de détention possible",
+ ["LMNP","Location meublée (particulier)","Activité secondaire",
+   ["Fiscalité revenu locatif",["Micro-BIC",["< 15 000 €/an","Abattement de 30%"]],["BIC",["Obligatoire si > 15 000 €","Frais réels (amortissement, charges...)"]]],
+   ["Propriétaire direct",["Personne physique","à l'IR"],["Personne morale",["SCI","à l'IR","à l'IS"],["SAS","à l'IR","à l'IS"],["SA","à l'IS","à l'IR"]]]],
+ ["LMP",
+   ["Fiscalité revenu locatif",["BIC",["77 700 €/an","Abattement de 50%"],["Réel possible","Frais réels (amortissement, charges...)"]]],
+   ["Location meublée (professionnel)","> 23 000 € et > revenu du foyer"],
+   ["Propriétaire direct",["Personne physique","à l'IR"],["Personne morale",["SAS","à l'IR","à l'IS"],["SA","à l'IR","à l'IS"],["SCI","à l'IS","à l'IR"]]]],
+ ["Résidence de tourisme","Bail commercial (3/6/9)","Meublé classé (Art. D.321-1 Code du tourisme)","TVA récupérable"],
+ ["Para-hôtellerie",["Exploitation directe","Plus-value pro"]]]},
+{s:'l',d:["Clients cibles",
+ "Les familles",
+ ["Les couples","une certaine intimité","des services (spa, piscine, petit-déjeuner)","une belle localisation","un cadre romantique"],
+ ["Les groupes d'amis","proximité avec les activités","des espaces communs","un appartement assez grand"],
+ ["Les séniors / retraités","l'accessibilité","l'ascenseur","la proximité des commerces"],
+ ["Les clients professionnels","localisation proche zone d'activité / centre-ville","bon prix pour un séjour moyen","espace calme pour travailler","espaces de rencontre pour leurs clients","connexion Wi-Fi","une cuisine"]]}
+];
+var COLW=250,ROWH=37,ROOTW=184,ROOTH=58;
+var rC=0,lC=0;
+function place(n,depth,side,p){n.depth=depth;n.side=side;n.p=p;var bold=depth===1;var ww=wrap(n.t,bold,bold?210:178);n.lines=ww.lines;
+ var pad=depth===1?30:depth===2?20:14;n.W=ww.w+pad;n.lineH=bold?18:16;n.boxH=n.lines.length*n.lineH+(depth===1?14:depth===2?9:2);
+ if(n.c.length){n.c.forEach(function(ch){place(ch,depth+1,side,p);});n.yL=(n.c[0].yL+n.c[n.c.length-1].yL)/2;}
+ else{n.yL=(side==='r'?rC++:lC++);}}
+var branches=defs.map(function(D,i){var node=P(D.d);place(node,1,D.s,pal[i]);return node;});
+var H=Math.max(rC,lC)*ROWH,offR=(H-rC*ROWH)/2,offL=(H-lC*ROWH)/2;
+var all=[];function col(n){all.push(n);n.c.forEach(col);}branches.forEach(col);
+all.forEach(function(n){var o=n.side==='r'?offR:offL;n.yPx=n.yL*ROWH+o+ROWH/2;n.rawx=(n.side==='r'?1:-1)*n.depth*COLW;});
+var root={t:'',c:branches,isRoot:true,rawx:0,yPx:H/2,W:ROOTW,depth:0};
+var minX=-ROOTW/2,maxX=ROOTW/2;
+all.forEach(function(n){if(n.side==='r')maxX=Math.max(maxX,n.rawx+n.W);else minX=Math.min(minX,n.rawx-n.W);});
+var oxx=-minX+34,mapW=(maxX-minX)+68;
+all.forEach(function(n){n.X=n.rawx+oxx;});root.X=oxx;
+var NS='http://www.w3.org/2000/svg',vp=document.getElementById('vp'),svg=document.getElementById('mm');
+function Ec(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+function bez(p,t){var u=1-t;return[u*u*u*p[0][0]+3*u*u*t*p[1][0]+3*u*t*t*p[2][0]+t*t*t*p[3][0],u*u*u*p[0][1]+3*u*u*t*p[1][1]+3*u*t*t*p[2][1]+t*t*t*p[3][1]];}
+function der(p,t){var u=1-t;return[3*u*u*(p[1][0]-p[0][0])+6*u*t*(p[2][0]-p[1][0])+3*t*t*(p[3][0]-p[2][0]),3*u*u*(p[1][1]-p[0][1])+6*u*t*(p[2][1]-p[1][1])+3*t*t*(p[3][1]-p[2][1])];}
+function ribbon(sx,sy,ex,ey,w0,w1,c){var dx=(ex-sx)*0.5;var p=[[sx,sy],[sx+dx,sy],[ex-dx,ey],[ex,ey]];var N=16,top=[],bot=[];for(var i=0;i<=N;i++){var t=i/N;var B=bez(p,t),D=der(p,t);var l=Math.hypot(D[0],D[1])||1;var nx=-D[1]/l,ny=D[0]/l;var w=(w0+(w1-w0)*t)/2;top.push([B[0]+nx*w,B[1]+ny*w]);bot.push([B[0]-nx*w,B[1]-ny*w]);}var dd='M'+top[0][0]+' '+top[0][1];for(i=1;i<=N;i++)dd+=' L'+top[i][0]+' '+top[i][1];for(i=N;i>=0;i--)dd+=' L'+bot[i][0]+' '+bot[i][1];dd+=' Z';vp.appendChild(Ec('path',{d:dd,fill:c}));}
+function widths(d){var w1=Math.max(8-(d-1)*1.8,2);return[w1+2.4,w1];}
+function txtLines(n,cx,baseY,anchor,fill,size,weight){n.lines.forEach(function(l,i){var e=Ec('text',{x:cx,y:baseY+i*n.lineH,'text-anchor':anchor,fill:fill,'font-size':size,'font-weight':weight,'font-family':'sans-serif'});e.textContent=l;vp.appendChild(e);});}
+function drawRibbons(n){var ox=n.isRoot?null:(n.side==='r'?n.X+n.W:n.X-n.W);n.c.forEach(function(ch){var sx=n.isRoot?(ch.side==='r'?root.X+ROOTW/2:root.X-ROOTW/2):ox;var w=widths(ch.depth);ribbon(sx,n.yPx,ch.X,ch.yPx,w[0],w[1],ch.p.m);drawRibbons(ch);});}
+function box(n){var rt=n.side==='r';var inX=n.X;var top=n.yPx-n.boxH/2;var nl=n.lines.length;var firstY=n.yPx-(nl-1)*n.lineH/2+(n.depth===1?5:4);
+ if(n.depth===1){var bx=rt?inX:inX-n.W;vp.appendChild(Ec('rect',{x:bx,y:top,width:n.W,height:n.boxH,rx:Math.min(n.boxH/2,16),fill:n.p.m,filter:'url(#sh)'}));txtLines(n,bx+n.W/2,firstY,'middle','#fff',15,600);}
+ else if(n.depth===2){var bx2=rt?inX:inX-n.W;vp.appendChild(Ec('rect',{x:bx2,y:top,width:n.W,height:n.boxH,rx:8,fill:n.p.t}));txtLines(n,bx2+n.W/2,firstY,'middle',n.p.d,13,500);}
+ else{vp.appendChild(Ec('circle',{cx:inX,cy:n.yPx,r:2.6,fill:n.p.m}));txtLines(n,rt?inX+9:inX-9,firstY,rt?'start':'end',SLATE,13,400);}
+ n.c.forEach(box);}
+drawRibbons(root);
+branches.forEach(box);
+vp.appendChild(Ec('rect',{x:root.X-ROOTW/2,y:root.yPx-ROOTH/2,width:ROOTW,height:ROOTH,rx:16,fill:'#ffffff',stroke:'#E4E4DE','stroke-width':0.5,filter:'url(#sh)'}));
+var a=Ec('text',{x:root.X,y:root.yPx-3,'text-anchor':'middle',fill:'#1A1A18','font-size':17,'font-weight':600,'font-family':'sans-serif'});a.textContent='Immobilier';vp.appendChild(a);
+var b=Ec('text',{x:root.X,y:root.yPx+17,'text-anchor':'middle',fill:'#1A1A18','font-size':17,'font-weight':600,'font-family':'sans-serif'});b.textContent='de tourisme';vp.appendChild(b);
+svg.setAttribute('width',mapW);svg.setAttribute('height',H);svg.setAttribute('viewBox','0 0 '+mapW+' '+H);
+var W=document.getElementById('wrap');
+var k,tx,ty;
+function fit(){var VPW=W.clientWidth,VPH=W.clientHeight;k=Math.min(VPW/mapW,VPH/H)*0.92;tx=(VPW-mapW*k)/2;ty=(VPH-H*k)/2;ap();}
+function ap(){vp.setAttribute('transform','translate('+tx+','+ty+') scale('+k+')');}
+fit();window.addEventListener('resize',fit);
+document.getElementById('zin').onclick=function(){k*=1.25;ap();};
+document.getElementById('zout').onclick=function(){k/=1.25;ap();};
+document.getElementById('zfit').onclick=fit;
+var dr=false,lx,ly;
+W.addEventListener('pointerdown',function(e){dr=true;lx=e.clientX;ly=e.clientY;W.classList.add('drag');W.setPointerCapture(e.pointerId);});
+W.addEventListener('pointermove',function(e){if(!dr)return;tx+=e.clientX-lx;ty+=e.clientY-ly;lx=e.clientX;ly=e.clientY;ap();});
+W.addEventListener('pointerup',function(){dr=false;W.classList.remove('drag');});
+W.addEventListener('wheel',function(e){e.preventDefault();var r=W.getBoundingClientRect();var mx=e.clientX-r.left,my=e.clientY-r.top;var f=e.deltaY<0?1.12:1/1.12;var nk=k*f;tx=mx-(mx-tx)*(nk/k);ty=my-(my-ty)*(nk/k);k=nk;ap();},{passive:false});
+})();
+</script>
+</body>
+</html>
